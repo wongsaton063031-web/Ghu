@@ -1,0 +1,62 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local isLocked = false
+local targetHead = nil
+local MAX_LOCK_DISTANCE = 60 -- ระยะห่างสูงสุดในการล็อก (Studs)
+
+-- ฟังก์ชันหาหัวของตัวละครที่ใกล้ที่สุด
+local function getClosestTargetHead()
+	local character = localPlayer.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then return nil end
+	
+	local closestHead = nil
+	local shortestDistance = MAX_LOCK_DISTANCE
+	
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= localPlayer and player.Character and player.Character:FindFirstChild("Head") then
+			local targetHumanoid = player.Character:FindFirstChildOfClass("Humanoid")
+			local head = player.Character.Head
+			
+			if targetHumanoid and targetHumanoid.Health > 0 then
+				local distance = (head.Position - character.HumanoidRootPart.Position).Magnitude
+				if distance < shortestDistance then
+					shortestDistance = distance
+					closestHead = head
+				end
+			end
+		end
+	end
+	return closestHead
+end
+
+-- สลับสถานะล็อกหัวเมื่อกดปุ่ม E
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.E then
+		if isLocked then
+			isLocked = false
+			targetHead = nil
+		else
+			targetHead = getClosestTargetHead()
+			if targetHead then
+				isLocked = true
+			end
+		end
+	end
+end)
+
+-- อัปเดตทิศทางกล้องให้หันไปหาหัวเป้าหมายทุกเฟรม
+RunService.RenderStepped:Connect(function()
+	if isLocked and targetHead and targetHead.Parent and targetHead.Parent:FindFirstChildOfClass("Humanoid").Health > 0 then
+		local currentCamPos = camera.CFrame.Position
+		camera.CFrame = CFrame.new(currentCamPos, targetHead.Position)
+	else
+		isLocked = false
+		targetHead = nil
+	end
+end)
